@@ -1,0 +1,42 @@
+rules:
+  - id: nonce-only-checked-when-sent
+    languages: [php]
+    severity: ERROR
+    message: >-
+      The nonce is only checked when the request carries one: leave the field out and the check is skipped. Refuse when it
+      is missing: `if ( ! isset( $_POST['n'] ) || ! wp_verify_nonce( … ) ) { wp_die(); }`.
+    metadata:
+      category: security
+      cwe: "CWE-352: Cross-Site Request Forgery (CSRF)"
+      confidence: MEDIUM
+      references:
+        - https://developer.wordpress.org/apis/security/nonces/
+    patterns:
+      - pattern-either:
+          - pattern: |
+              if (isset($_REQ[$K]) && !wp_verify_nonce(<... $_REQ[$K] ...>, ...)) { ... }
+          - pattern: |
+              if (!empty($_REQ[$K]) && !wp_verify_nonce(<... $_REQ[$K] ...>, ...)) { ... }
+      - metavariable-regex:
+          metavariable: $_REQ
+          regex: ^\$_(POST|GET|REQUEST)$
+      # a second check behind it asks for the nonce after all
+      - pattern-not-inside: |
+          if (...) { ... }
+          ...
+          check_ajax_referer(...);
+      - pattern-not-inside: |
+          if (...) { ... }
+          ...
+          check_admin_referer(...);
+      # whoever sends none was refused before
+      - pattern-not-inside: |
+          if (empty($_REQ[$K])) { ... }
+          ...
+      - pattern-not-inside: |
+          if (!isset($_REQ[$K])) { ... }
+          ...
+      - pattern-not-inside: |
+          if (empty($_REQ[$K])) { ... } else { ... }
+      - pattern-not-inside: |
+          if (!isset($_REQ[$K])) { ... } else { ... }

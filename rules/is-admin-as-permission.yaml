@@ -1,0 +1,48 @@
+rules:
+  - id: is-admin-as-permission
+    languages: [php]
+    severity: ERROR
+    message: >-
+      is_admin() says that the address is below /wp-admin/, not that the visitor is an administrator. It is true for
+      everybody in admin-ajax.php and admin-post.php. Ask `current_user_can( 'manage_options' )`.
+    metadata:
+      category: security
+      cwe: "CWE-863: Incorrect Authorization"
+      confidence: MEDIUM
+      references:
+        - https://developer.wordpress.org/reference/functions/is_admin/
+    patterns:
+      - pattern-either:
+          - pattern: |
+              if (!is_admin()) { wp_die(...); }
+          - pattern: |
+              if (!is_admin()) { echo $TEXT; wp_die(...); }
+          - pattern: |
+              if (!is_admin()) { $SAY(...); wp_die(...); }
+          - pattern: |
+              if (!is_admin()) { die(...); }
+          - pattern: |
+              if (!is_admin()) { echo $TEXT; die(...); }
+          - pattern: |
+              if (!is_admin()) { $SAY(...); die(...); }
+          - pattern: |
+              if (!is_admin()) { exit(...); }
+          - pattern: |
+              if (!is_admin()) { echo $TEXT; exit(...); }
+          - pattern: |
+              if (!is_admin()) { $SAY(...); exit(...); }
+          - pattern: |
+              if (!is_admin()) { wp_send_json_error(...); }
+          - pattern: |
+              if (!is_admin()) { echo $TEXT; wp_send_json_error(...); }
+          - pattern: |
+              if (!is_admin()) { $SAY(...); wp_send_json_error(...); }
+          - pattern: "['permission_callback' => 'is_admin']"
+      # inside a function, where it stands for a permission; at the top of a file it only keeps the file from being opened
+      - pattern-inside: |
+          function $F(...) { ... }
+      # the right question comes after it
+      - pattern-not-inside: |
+          if (...) { ... }
+          ...
+          if (<... current_user_can(...) ...>) { ... }

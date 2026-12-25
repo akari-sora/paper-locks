@@ -1,0 +1,28 @@
+rules:
+  - id: rest-permission-returns-response
+    languages: [php]
+    severity: ERROR
+    message: >-
+      This permission callback refuses with a response object. WordPress lets the request through unless the callback
+      returns false, null or a WP_Error, so every caller passes. Return `new WP_Error( 'rest_forbidden', '…', array( 'status' => 403 ) )`.
+    metadata:
+      category: security
+      cwe: "CWE-863: Incorrect Authorization"
+      confidence: HIGH
+      references:
+        - https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-custom-endpoints/#permissions-callback
+        - https://www.cve.org/CVERecord?id=CVE-2026-115737
+    pattern-either:
+      # the callback stands in the route itself
+      - patterns:
+          - pattern: "[..., 'permission_callback' => $FN, ...]"
+          - metavariable-pattern:
+              metavariable: $FN
+              patterns:
+                - pattern-either:
+                    - pattern: "function (...) { ... return new WP_REST_Response(...); ... }"
+                    - pattern: "function (...) { ... return rest_ensure_response(...); ... }"
+          - focus-metavariable: $FN
+      # the route names a function or method of the same file, below it or above it
+      - pattern-regex: '(?s)''permission_callback''\s*=>\s*(?:(?:array\s*\(|\[)\s*[^,\]\)]+,\s*)?[''\"](?<cb>\w+)[''\"](?:.*?)function\s+\k<cb>\s*\((?:(?!\bfunction\b).)*?\breturn\s+(?:new\s+\\?WP_(?:REST|HTTP)_Response\b|rest_ensure_response\s*\()'
+      - pattern-regex: '(?s)function\s+(?<cb>\w+)\s*\((?:(?!\bfunction\b).)*?\breturn\s+(?:new\s+\\?WP_(?:REST|HTTP)_Response\b|rest_ensure_response\s*\().*?''permission_callback''\s*=>\s*(?:(?:array\s*\(|\[)\s*[^,\]\)]+,\s*)?[''\"]\k<cb>[''\"]'

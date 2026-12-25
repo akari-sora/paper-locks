@@ -1,0 +1,44 @@
+rules:
+  - id: request-key-printed-raw
+    languages: [php]
+    severity: ERROR
+    message: >-
+      The value is escaped and the name beside it is not. The visitor chooses the names of the fields as well as their
+      values, so `?"><script>…=1` prints a script. Escape the key too.
+    metadata:
+      category: security
+      cwe: "CWE-79: Cross-site Scripting"
+      confidence: HIGH
+      references:
+        - https://developer.wordpress.org/apis/security/escaping/
+        - https://www.cve.org/CVERecord?id=CVE-2026-152425
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern-inside: foreach ($_REQ as $K => $V) { ... }
+          - pattern: $K
+          - metavariable-regex:
+              metavariable: $_REQ
+              regex: ^\$_(POST|GET|REQUEST|COOKIE)$
+    pattern-sinks:
+      - pattern: echo ...;
+      - pattern: print(...)
+      - pattern: printf(...)
+    pattern-sanitizers:
+      - pattern: esc_attr(...)
+      - pattern: esc_html(...)
+      - pattern: esc_url(...)
+      - pattern: esc_js(...)
+      - pattern: sanitize_key(...)
+      - pattern: sanitize_html_class(...)
+      - pattern: htmlspecialchars(...)
+      - pattern: htmlentities(...)
+      - pattern: wp_kses(...)
+      - pattern: wp_kses_post(...)
+      - pattern: urlencode(...)
+      - pattern: rawurlencode(...)
+      - pattern: intval(...)
+      - pattern: absint(...)
+      - pattern: (int) $X
+      - pattern: wp_json_encode(...)
+      - pattern: json_encode(...)

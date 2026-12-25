@@ -1,0 +1,57 @@
+rules:
+  - id: hash-compared-loosely
+    languages: [php]
+    severity: ERROR
+    message: >-
+      `==` and `!=` compare two numeric strings as numbers: "0" is equal to "0e123". A short hash looks like that often
+      enough to be guessed. Use hash_equals().
+    metadata:
+      category: security
+      cwe: "CWE-697: Incorrect Comparison"
+      confidence: HIGH
+      references:
+        - https://www.php.net/manual/en/language.operators.comparison.php
+        - https://www.cve.org/CVERecord?id=CVE-2026-136528
+    mode: taint
+    pattern-sources:
+      - pattern: $_POST[...]
+      - pattern: $_GET[...]
+      - pattern: $_REQUEST[...]
+      - pattern: $_COOKIE[...]
+      - pattern: $REQ->get_param(...)
+      - pattern: $REQ->get_header(...)
+      - pattern: file_get_contents('php://input')
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: <... $H(...) ...> == $IN
+              - pattern: $IN == <... $H(...) ...>
+              - pattern: <... $H(...) ...> != $IN
+              - pattern: $IN != <... $H(...) ...>
+              - pattern: $C::$H(...) == $IN
+              - pattern: $IN == $C::$H(...)
+              - pattern: $C::$H(...) != $IN
+              - pattern: $IN != $C::$H(...)
+              - pattern: $O->$H(...) == $IN
+              - pattern: $IN == $O->$H(...)
+              - pattern: $O->$H(...) != $IN
+              - pattern: $IN != $O->$H(...)
+              - patterns:
+                  - pattern-inside: |
+                      $V = <... $H(...) ...>;
+                      ...
+                  - pattern-either:
+                      - pattern: $V == $IN
+                      - pattern: $IN == $V
+                      - pattern: $V != $IN
+                      - pattern: $IN != $V
+          # with a word joined to it the text is no number any more
+          - pattern-not: "$IN == $H(...) . $W"
+          - pattern-not: "$H(...) . $W == $IN"
+          - pattern-not-inside: |
+              $V = $H(...) . $W;
+              ...
+          - focus-metavariable: $IN
+          - metavariable-regex:
+              metavariable: $H
+              regex: (?i)^(md5|sha1|crc32|hash|hash_hmac|wp_hash|crypt|(get|make|create|generate|build|calculate|compute)_?\w*(hash|signature|checksum|hmac))$

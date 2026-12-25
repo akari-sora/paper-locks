@@ -1,0 +1,22 @@
+rules:
+  - id: check-result-unused
+    languages: [php]
+    severity: ERROR
+    message: >-
+      The answer of this check is thrown away. It returns false and does not stop the request, so whoever fails it goes
+      on. Put it into an `if` that ends the request.
+    metadata:
+      category: security
+      cwe: "CWE-252: Unchecked Return Value"
+      confidence: HIGH
+      references:
+        - https://developer.wordpress.org/reference/functions/check_ajax_referer/
+        - https://developer.wordpress.org/reference/functions/wp_verify_nonce/
+    patterns:
+      - pattern-either:
+          - pattern: check_ajax_referer($A, $Q, false)
+          - pattern: wp_verify_nonce(...)
+          - pattern: current_user_can(...)
+          - pattern: user_can(...)
+      # a statement of its own: something ended before it, and nothing uses it after
+      - pattern-regex: '(?:[;{}]|\*/|//[^\n]*|<\?php)\s*(?:check_ajax_referer|wp_verify_nonce|current_user_can|user_can)\s*\((?:[^()]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\)\s*;'

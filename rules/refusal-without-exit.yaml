@@ -1,0 +1,17 @@
+rules:
+  - id: refusal-without-exit
+    languages: [php]
+    severity: ERROR
+    message: >-
+      The refusal does not end the function. wp_redirect() only sends a header and `new WP_Error` on a line of its own does
+      nothing at all, so the code below still runs for whoever was refused. Add `exit;` or `return`.
+    metadata:
+      category: security
+      cwe: "CWE-698: Execution After Redirect (EAR)"
+      confidence: HIGH
+      references:
+        - https://developer.wordpress.org/reference/functions/wp_redirect/
+    patterns:
+      # `if ( … ! check( … ) … ) {` and, as the last statement before the closing brace, a redirect
+      - pattern-regex: '\bif\s*\((?:[^{};]*?)!\s*(?:current_user_can|user_can|is_user_logged_in|wp_verify_nonce|check_ajax_referer|check_admin_referer)\s*\([^{};]*\)\s*\{(?:[^{}]*?;)?\s*(?:(?://|\#)[^\n]*\n\s*|/\*.*?\*/\s*)*wp_(?:safe_)?redirect\s*\((?:[^;{}''"]|''[^'']*''|"[^"]*")*\)\s*;\s*\}'
+      - pattern-not-regex: '//[^\n]*wp_(?:safe_)?redirect'

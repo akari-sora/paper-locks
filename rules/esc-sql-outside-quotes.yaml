@@ -1,0 +1,29 @@
+rules:
+  - id: esc-sql-outside-quotes
+    languages: [php]
+    severity: ERROR
+    message: >-
+      esc_sql() only puts backslashes before quotes. Outside quotes in the statement there is nothing to break out of:
+      `1 OR 1=1` passes unchanged. Use $wpdb->prepare() with %d, or %i for names.
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+      confidence: HIGH
+      references:
+        - https://developer.wordpress.org/reference/functions/esc_sql/
+    patterns:
+      - pattern-either:
+          - pattern: $LEFT . esc_sql($VALUE)
+          - pattern: $LEFT . $WPDB->_real_escape($VALUE)
+      # the text before it ends outside quotes, where SQL wants a value or a name
+      - metavariable-regex:
+          metavariable: $LEFT
+          regex: (?is)^(?!.*<[a-z]).*(=|<|>|\bin\s*\(|\blimit|\boffset|\border\s+by|\bgroup\s+by|\band|\bor|\bwhere)\s*["']$
+      - metavariable-pattern:
+          metavariable: $VALUE
+          patterns:
+            - pattern-not: absint(...)
+            - pattern-not: intval(...)
+            - pattern-not: (int) $N
+            - pattern-not: get_current_user_id()
+            - pattern-not: __(...)
